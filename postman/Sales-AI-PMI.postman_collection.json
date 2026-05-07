@@ -1,0 +1,415 @@
+{
+  "info": {
+    "_postman_id": "bfe5d6c9-0c2a-4d24-b7a6-a5baf8c1f001",
+    "name": "Sales AI PMI API",
+    "description": "Collection Postman untuk mengetes backend Sales AI PMI berbasis NestJS + RAG.\n\nFlow pengujian yang disarankan:\n1. Jalankan request `Health Check` untuk memastikan server aktif.\n2. Jalankan `Create Session` untuk membuat knowledge session baru.\n3. Salin nilai `id` dari response session ke variable collection/environment `sessionId`.\n4. Jalankan `List Sessions` untuk memastikan session tersimpan.\n5. Jalankan `Upload Document to Session` dan pilih file PDF atau DOCX dari komputer lokal.\n6. Jalankan `List Documents in Session` untuk memastikan dokumen masuk.\n7. Jalankan `Ask Question in Session` untuk menguji retrieval dan jawaban berbasis konteks session.\n\nCatatan penting:\n- Endpoint chat hanya mengambil knowledge dari `sessionId` aktif.\n- Jika konteks dokumen tidak cukup, sistem akan mengembalikan jawaban fallback.\n- Untuk request upload file di Postman, pastikan field `file` bertipe File, bukan Text.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "System",
+      "description": "Endpoint utilitas untuk mengecek apakah service hidup dengan benar.",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Mengecek apakah service Sales AI PMI aktif.\n\nResponse sukses menandakan NestJS app berhasil boot dan siap menerima request lain.\n\nExpected response:\n- `ok: true`\n- `service: sales-ai-pmi`",
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Sessions",
+      "description": "Endpoint untuk membuat dan melihat knowledge session. Setiap session memiliki knowledge base sendiri, sehingga dokumen dan chat akan terisolasi per session.",
+      "item": [
+        {
+          "name": "Create Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Membuat session baru.\n\nGunakan session berbeda jika ingin memisahkan knowledge untuk produk, brand, atau kategori dokumen yang berbeda.\n\nField body:\n- `name`: nama session, wajib, 2-160 karakter.\n- `description`: deskripsi session, opsional.\n\nSetelah berhasil, salin `id` dari response dan simpan ke variable `sessionId` di Postman untuk dipakai endpoint berikutnya.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Produk Printer X\",\n  \"description\": \"Knowledge base untuk spesifikasi dan panduan penggunaan Printer X\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List Sessions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Menampilkan semua session yang sudah dibuat.\n\nBerguna untuk mengecek apakah session berhasil tersimpan dan untuk mengambil kembali `id` session jika belum disimpan di variable Postman.",
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Session",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "description": "Menghapus satu session secara penuh.\n\nEfek penghapusan:\n- record `sessions` dihapus\n- seluruh dokumen di session ikut terhapus\n- seluruh vector chunks di session ikut terhapus\n- seluruh chat history di session ikut terhapus\n- folder file lokal session ikut dibersihkan\n\nGunakan endpoint ini jika satu bot/session sudah tidak diperlukan lagi dan seluruh knowledge di dalamnya memang ingin dihapus permanen.",
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Documents",
+      "description": "Endpoint untuk upload dan melihat dokumen knowledge pada session tertentu. Dokumen yang diupload akan diparse, di-chunk, dibuat embedding, lalu disimpan ke vector store.",
+      "item": [
+        {
+          "name": "List Documents in Session",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Menampilkan daftar dokumen pada session tertentu.\n\nGunakan endpoint ini untuk memeriksa status dokumen setelah upload.\n\nKemungkinan status dokumen:\n- `processing`: dokumen sedang diproses.\n- `ready`: dokumen selesai di-embed dan siap dipakai chat.\n- `failed`: parsing atau ingestion gagal.",
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}",
+                "documents"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upload Document to Session",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "description": "Upload file knowledge ke session tertentu.\n\nFormat yang didukung saat ini:\n- PDF\n- DOCX\n\nCara pakai di Postman:\n1. Buka tab Body.\n2. Pilih `form-data`.\n3. Pastikan key `file` bertipe `File`.\n4. Pilih file PDF atau DOCX dari komputer lokal.\n\nSetelah request sukses, backend akan:\n- menyimpan file ke local storage\n- extract text dari dokumen\n- memecah jadi chunks\n- membuat embedding\n- menyimpan ke PostgreSQL + pgvector\n\nJika response gagal, cek field `message` untuk melihat error ingestion.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}",
+                "documents"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete One Document in Session",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "description": "Menghapus satu dokumen tertentu dari session.\n\nEfek penghapusan:\n- file lokal dokumen akan dihapus\n- record `documents` akan dihapus\n- chunk vector di `document_chunks` ikut terhapus lewat cascade\n- dokumen tersebut tidak lagi dipakai untuk retrieval jawaban berikutnya\n\nCatatan:\n- riwayat chat lama tidak diubah\n- citation pada pesan lama bisa tetap mereferensikan dokumen yang sekarang sudah dihapus",
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}",
+                "documents",
+                "{{documentId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Multiple Documents in Session",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Menghapus beberapa dokumen sekaligus dari session yang sama.\n\nField body:\n- `documentIds`: array UUID dokumen yang ingin dihapus.\n\nGunakan endpoint ini saat satu session punya banyak knowledge file dan kamu ingin AI melupakan beberapa sumber referensi sekaligus.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentIds\": [\n    \"{{documentId}}\"\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}",
+                "documents"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Chat",
+      "description": "Endpoint untuk bertanya ke AI berdasarkan knowledge yang sudah diupload ke session tertentu.",
+      "item": [
+        {
+          "name": "Ask Question in Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Mengirim pertanyaan ke AI pada session tertentu.\n\nCara kerja endpoint ini:\n- membuat embedding dari pertanyaan user\n- mencari chunk paling relevan di session aktif\n- memfilter chunk berdasarkan skor minimum\n- mengirim konteks terpilih ke model LLM\n- mengembalikan jawaban beserta citation\n\nResponse utama:\n- `answer`: jawaban AI\n- `citations`: daftar sumber chunk yang dipakai\n- `outOfContext`: `true` jika sistem tidak menemukan konteks yang cukup\n\nJika `outOfContext` bernilai `true`, berarti pertanyaan di luar knowledge session atau dokumen belum cukup relevan.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Apa spesifikasi utama produk ini dan bagaimana cara penggunaannya?\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}",
+                "chat"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ask Out-of-Context Question",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Request contoh untuk menguji perilaku saat pertanyaan berada di luar konteks dokumen.\n\nTujuannya memastikan bot tidak berhalusinasi dan benar-benar membatasi jawaban pada knowledge yang sudah diupload.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Siapa presiden Indonesia pertama?\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}/chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}",
+                "chat"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Usage",
+      "description": "Endpoint untuk melihat tren penggunaan token dari chat dan embedding. Data diambil dari log token yang disimpan saat upload dokumen dan saat user bertanya.",
+      "item": [
+        {
+          "name": "Token Trends Daily",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Melihat tren token harian.\n\nFilter yang bisa dipakai:\n- `year`\n- `month`\n- `day`\n- `sessionId`\n- `providerType` (`chat` atau `embedding`)\n- `operation` (misalnya `chat_answer`, `question_embedding`, `document_ingestion_embedding`)\n- `model`\n\nContoh ini akan mengelompokkan hasil per hari.",
+            "url": {
+              "raw": "{{baseUrl}}/api/usage/tokens/trends?granularity=daily&year=2026&month=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "usage",
+                "tokens",
+                "trends"
+              ],
+              "query": [
+                {
+                  "key": "granularity",
+                  "value": "daily"
+                },
+                {
+                  "key": "year",
+                  "value": "2026"
+                },
+                {
+                  "key": "month",
+                  "value": "5"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Token Trends Monthly",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Melihat tren token bulanan.\n\nCocok untuk monitoring penggunaan token sepanjang tahun atau membandingkan bulan ke bulan. Filter tambahan seperti `providerType`, `sessionId`, dan `model` juga bisa dipakai.",
+            "url": {
+              "raw": "{{baseUrl}}/api/usage/tokens/trends?granularity=monthly&year=2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "usage",
+                "tokens",
+                "trends"
+              ],
+              "query": [
+                {
+                  "key": "granularity",
+                  "value": "monthly"
+                },
+                {
+                  "key": "year",
+                  "value": "2026"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Token Trends By Session and Provider",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Contoh filter yang lebih spesifik untuk melihat penggunaan token pada satu session tertentu dan satu tipe provider tertentu.",
+            "url": {
+              "raw": "{{baseUrl}}/api/usage/tokens/trends?granularity=daily&year=2026&month=5&sessionId={{sessionId}}&providerType=chat",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "usage",
+                "tokens",
+                "trends"
+              ],
+              "query": [
+                {
+                  "key": "granularity",
+                  "value": "daily"
+                },
+                {
+                  "key": "year",
+                  "value": "2026"
+                },
+                {
+                  "key": "month",
+                  "value": "5"
+                },
+                {
+                  "key": "sessionId",
+                  "value": "{{sessionId}}"
+                },
+                {
+                  "key": "providerType",
+                  "value": "chat"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3001",
+      "type": "string"
+    },
+    {
+      "key": "sessionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "documentId",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

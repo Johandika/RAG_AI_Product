@@ -1,0 +1,16 @@
+services:
+  sales-ai-postgres:
+    image: pgvector/pgvector:pg16
+    container_name: sales-ai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sales_ai_pmi
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - sales_ai_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  sales_ai_postgres_data:
