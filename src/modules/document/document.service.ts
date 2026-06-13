@@ -1,5 +1,5 @@
 import { Inject, Injectable, InternalServerErrorException } from "@nestjs/common";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 
 import { db } from "../../infrastructure/database/client.js";
 import { documents } from "../../infrastructure/database/schema.js";
@@ -78,7 +78,11 @@ export class DocumentService {
   }
 
   async listBySession(sessionId: string) {
-    return db.select().from(documents).where(eq(documents.sessionId, sessionId));
+    return db
+      .select()
+      .from(documents)
+      .where(eq(documents.sessionId, sessionId))
+      .orderBy(desc(documents.createdAt));
   }
 
   async getByIdInSession(sessionId: string, documentId: string) {

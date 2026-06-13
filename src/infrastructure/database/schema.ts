@@ -14,9 +14,11 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
+import { env } from "../../config/env.js";
+
 const vector = customType<{ data: string; driverData: string }>({
   dataType() {
-    return "vector(1536)";
+    return `vector(${env.EMBEDDING_DIMENSIONS})`;
   },
 });
 

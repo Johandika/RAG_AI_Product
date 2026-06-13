@@ -1,7 +1,7 @@
-import { Body, Controller, Delete, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post } from "@nestjs/common";
 
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe.js";
-import { createSessionSchema, type CreateSessionInput } from "./session.schemas.js";
+import { createSessionSchema, updateSessionSchema, type CreateSessionInput, type UpdateSessionInput } from "./session.schemas.js";
 import { SessionService } from "./session.service.js";
 
 @Controller("api/sessions")
@@ -21,6 +21,34 @@ export class SessionController {
   @Get()
   list() {
     return this.sessionService.list();
+  }
+
+  @Get(":sessionId")
+  async getById(
+    @Param("sessionId", new ParseUUIDPipe()) sessionId: string,
+  ) {
+    const session = await this.sessionService.getById(sessionId);
+
+    if (!session) {
+      throw new NotFoundException("Session not found");
+    }
+
+    return session;
+  }
+
+  @Patch(":sessionId")
+  async update(
+    @Param("sessionId", new ParseUUIDPipe()) sessionId: string,
+    @Body(new ZodValidationPipe(updateSessionSchema))
+    body: UpdateSessionInput,
+  ) {
+    const session = await this.sessionService.update(sessionId, body);
+
+    if (!session) {
+      throw new NotFoundException("Session not found");
+    }
+
+    return session;
   }
 
   @Delete(":sessionId")

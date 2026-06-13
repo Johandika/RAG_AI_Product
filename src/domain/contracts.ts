@@ -1,5 +1,6 @@
 import type {
   ChatCompletionResult,
+  ChatMemoryMessage,
   ChunkRecord,
   EmbeddingResult,
   ExtractedDocument,
@@ -8,7 +9,18 @@ import type {
 
 export interface DocumentParser {
   supports(mimeType: string, fileName: string): boolean;
-  parse(filePath: string): Promise<ExtractedDocument>;
+  parse(filePath: string, documentName?: string): Promise<ExtractedDocument>;
+}
+
+export interface OcrProvider {
+  extractTextFromImages(params: {
+    documentName: string;
+    images: Array<{
+      pageNumber: number;
+      mimeType: "image/png" | "image/jpeg";
+      base64: string;
+    }>;
+  }): Promise<string>;
 }
 
 export interface EmbeddingProvider {
@@ -16,7 +28,11 @@ export interface EmbeddingProvider {
 }
 
 export interface ChatModelProvider {
-  answer(question: string, contextChunks: RetrievedChunk[]): Promise<ChatCompletionResult>;
+  answer(
+    question: string,
+    contextChunks: RetrievedChunk[],
+    memoryMessages?: ChatMemoryMessage[],
+  ): Promise<ChatCompletionResult>;
 }
 
 export interface Chunker {
@@ -34,5 +50,10 @@ export interface VectorStore {
     sessionId: string;
     embedding: number[];
     topK: number;
+    documentIds?: string[];
+  }): Promise<RetrievedChunk[]>;
+  listSessionChunks(input: {
+    sessionId: string;
+    documentIds?: string[];
   }): Promise<RetrievedChunk[]>;
 }

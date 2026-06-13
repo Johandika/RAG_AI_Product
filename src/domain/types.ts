@@ -43,9 +43,15 @@ export type ChatCompletionResult = {
   usage: TokenUsageMetrics;
 };
 
+export type ChatMemoryMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
 export type ExtractedDocument = {
   plainText: string;
   pageCount?: number;
+  extractionMethod?: "text-layer" | "vision-ocr";
 };
 
 export type ChunkRecord = {

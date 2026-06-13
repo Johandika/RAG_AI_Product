@@ -8,13 +8,17 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Res,
   Body,
   UploadedFiles,
   UseInterceptors,
 } from "@nestjs/common";
 import { AnyFilesInterceptor } from "@nestjs/platform-express";
+import type { Response } from "express";
+import path from "node:path";
 
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe.js";
+import { env } from "../../config/env.js";
 import { KnowledgeService } from "../knowledge/knowledge.service.js";
 import { SessionService } from "../session/session.service.js";
 import { deleteDocumentsSchema, type DeleteDocumentsInput } from "./document.schemas.js";
@@ -36,6 +40,49 @@ export class DocumentController {
     }
 
     return this.documentService.listBySession(sessionId);
+  }
+
+  @Get(":documentId")
+  async getById(
+    @Param("sessionId", new ParseUUIDPipe()) sessionId: string,
+    @Param("documentId", new ParseUUIDPipe()) documentId: string,
+  ) {
+    const session = await this.sessionService.getById(sessionId);
+    if (!session) {
+      throw new NotFoundException("Session not found");
+    }
+
+    const document = await this.documentService.getByIdInSession(sessionId, documentId);
+    if (!document) {
+      throw new NotFoundException("Document not found in this session");
+    }
+
+    return document;
+  }
+
+  @Get(":documentId/content")
+  async getContent(
+    @Param("sessionId", new ParseUUIDPipe()) sessionId: string,
+    @Param("documentId", new ParseUUIDPipe()) documentId: string,
+    @Res() response: Response,
+  ) {
+    const session = await this.sessionService.getById(sessionId);
+    if (!session) {
+      throw new NotFoundException("Session not found");
+    }
+
+    const document = await this.documentService.getByIdInSession(sessionId, documentId);
+    if (!document) {
+      throw new NotFoundException("Document not found in this session");
+    }
+
+    response.setHeader("Content-Type", document.mimeType || "application/octet-stream");
+    response.setHeader(
+      "Content-Disposition",
+      `inline; filename="${encodeURIComponent(document.originalName)}"`,
+    );
+
+    return response.sendFile(path.resolve(document.storagePath));
   }
 
   @Delete(":documentId")
@@ -81,7 +128,12 @@ export class DocumentController {
   }
 
   @Post()
-  @UseInterceptors(AnyFilesInterceptor())
+  @UseInterceptors(AnyFilesInterceptor({
+    limits: {
+      fileSize: 1024 * 1024 * 1024,
+      files: 1,
+    },
+  }))
   async upload(
     @Param("sessionId", new ParseUUIDPipe()) sessionId: string,
     @UploadedFiles()
@@ -103,6 +155,12 @@ export class DocumentController {
       throw new BadRequestException("File is required");
     }
 
+    if (file.buffer.byteLength > env.MAX_UPLOAD_MB * 1024 * 1024) {
+      throw new BadRequestException(
+        `Ukuran file melebihi batas ${env.MAX_UPLOAD_MB} MB.`,
+      );
+    }
+
     const created = await this.documentService.createAndStore({
       sessionId,
       fileName: file.originalname,
@@ -110,23 +168,34 @@ export class DocumentController {
       bytes: file.buffer,
     });
 
-    try {
-      const ingestion = await this.knowledgeService.ingestDocument({
-        sessionId,
-        documentId: created.document.id,
-        documentName: created.document.originalName,
-        mimeType: created.document.mimeType,
-        absolutePath: created.absolutePath,
-      });
+    void this.ingestDocumentInBackground({
+      sessionId,
+      documentId: created.document.id,
+      documentName: created.document.originalName,
+      mimeType: created.document.mimeType,
+      absolutePath: created.absolutePath,
+    });
 
-      return this.documentService.markReady({
-        documentId: created.document.id,
+    return created.document;
+  }
+
+  private async ingestDocumentInBackground(params: {
+    sessionId: string;
+    documentId: string;
+    documentName: string;
+    mimeType: string;
+    absolutePath: string;
+  }) {
+    try {
+      const ingestion = await this.knowledgeService.ingestDocument(params);
+
+      await this.documentService.markReady({
+        documentId: params.documentId,
         extractionMetadata: ingestion,
       });
     } catch (error) {
       const reason = error instanceof Error ? error.message : "Unknown ingestion error";
-      await this.documentService.markFailed(created.document.id, reason);
-      throw new BadRequestException(reason);
+      await this.documentService.markFailed(params.documentId, reason);
     }
   }
 }

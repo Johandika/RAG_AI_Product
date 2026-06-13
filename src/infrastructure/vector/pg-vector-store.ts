@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "../database/client.js";
 import { documentChunks, documents } from "../database/schema.js";
@@ -43,9 +43,17 @@ export class PgVectorStore implements VectorStore {
     sessionId: string;
     embedding: number[];
     topK: number;
+    documentIds?: string[];
   }): Promise<RetrievedChunk[]> {
     const queryVector = vectorLiteral(input.embedding);
     const scoreSql = sql<number>`1 - (${documentChunks.embedding} <=> ${queryVector}::vector)`;
+    const whereClause =
+      input.documentIds && input.documentIds.length > 0
+        ? and(
+            eq(documentChunks.sessionId, input.sessionId),
+            inArray(documentChunks.documentId, input.documentIds),
+          )
+        : eq(documentChunks.sessionId, input.sessionId);
 
     const rows = await db
       .select({
@@ -60,7 +68,7 @@ export class PgVectorStore implements VectorStore {
       })
       .from(documentChunks)
       .innerJoin(documents, and(eq(documents.id, documentChunks.documentId)))
-      .where(eq(documentChunks.sessionId, input.sessionId))
+      .where(whereClause)
       .orderBy(sql`${documentChunks.embedding} <=> ${queryVector}::vector`)
       .limit(input.topK);
 
@@ -68,6 +76,40 @@ export class PgVectorStore implements VectorStore {
       ...row,
       pageNumber: row.pageNumber ?? null,
       score: Number(row.score),
+    }));
+  }
+
+  async listSessionChunks(input: {
+    sessionId: string;
+    documentIds?: string[];
+  }): Promise<RetrievedChunk[]> {
+    const whereClause =
+      input.documentIds && input.documentIds.length > 0
+        ? and(
+            eq(documentChunks.sessionId, input.sessionId),
+            inArray(documentChunks.documentId, input.documentIds),
+          )
+        : eq(documentChunks.sessionId, input.sessionId);
+
+    const rows = await db
+      .select({
+        id: documentChunks.id,
+        documentId: documentChunks.documentId,
+        documentName: documents.originalName,
+        sourceLabel: documentChunks.sourceLabel,
+        chunkIndex: documentChunks.chunkIndex,
+        pageNumber: documentChunks.pageNumber,
+        content: documentChunks.content,
+      })
+      .from(documentChunks)
+      .innerJoin(documents, and(eq(documents.id, documentChunks.documentId)))
+      .where(whereClause)
+      .orderBy(documents.originalName, documentChunks.chunkIndex);
+
+    return rows.map((row) => ({
+      ...row,
+      pageNumber: row.pageNumber ?? null,
+      score: 1,
     }));
   }
 }

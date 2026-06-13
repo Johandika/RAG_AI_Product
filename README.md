@@ -25,13 +25,32 @@ Backend NestJS untuk product sales assistant berbasis RAG dengan knowledge per s
 
 - `POST /api/sessions`
 - `GET /api/sessions`
+- `GET /api/sessions/:sessionId`
+- `PATCH /api/sessions/:sessionId`
 - `DELETE /api/sessions/:sessionId`
 - `GET /api/sessions/:sessionId/documents`
+- `GET /api/sessions/:sessionId/documents/:documentId`
 - `POST /api/sessions/:sessionId/documents`
 - `DELETE /api/sessions/:sessionId/documents/:documentId`
 - `DELETE /api/sessions/:sessionId/documents`
 - `POST /api/sessions/:sessionId/chat`
+- `GET /api/sessions/:sessionId/chat/messages?limit=50&before=:messageId`
+- `DELETE /api/sessions/:sessionId/chat/messages`
 - `GET /api/usage/tokens/trends`
+- `GET|POST /api/auth/*`
+
+## Login Google
+
+Backend memakai Better Auth self-hosted dengan PostgreSQL.
+
+1. Buat OAuth Client ID tipe Web di Google Cloud Console.
+2. Tambahkan authorized JavaScript origin: `http://localhost:5173`.
+3. Tambahkan authorized redirect URI: `http://localhost:3001/api/auth/callback/google`.
+4. Isi `BETTER_AUTH_SECRET` dengan random secret panjang minimal 32 karakter.
+5. Isi `BETTER_AUTH_URL`, `APP_ORIGIN`, `GOOGLE_CLIENT_ID`, dan `GOOGLE_CLIENT_SECRET`.
+6. Jalankan migration `drizzle/0003_better_auth.sql`.
+
+Better Auth akan menyimpan user, account OAuth, session, dan verification token di database aplikasi.
 
 ## Setup Singkat
 

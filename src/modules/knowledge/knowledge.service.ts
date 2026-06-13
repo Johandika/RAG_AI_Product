@@ -29,7 +29,7 @@ export class KnowledgeService {
       throw new Error(`Unsupported file type: ${params.mimeType}`);
     }
 
-    const extracted = await parser.parse(params.absolutePath);
+    const extracted = await parser.parse(params.absolutePath, params.documentName);
     const chunks = this.chunker.split(extracted.plainText, params.documentName);
 
     const chunksWithEmbeddings = [];
@@ -73,6 +73,7 @@ export class KnowledgeService {
         metadata: {
           documentName: params.documentName,
           chunkCount: chunksWithEmbeddings.length,
+          extractionMethod: extracted.extractionMethod ?? "text-layer",
         },
       });
     }
@@ -80,6 +81,7 @@ export class KnowledgeService {
     return {
       chunkCount: chunksWithEmbeddings.length,
       pageCount: extracted.pageCount ?? null,
+      extractionMethod: extracted.extractionMethod ?? "text-layer",
     };
   }
 }

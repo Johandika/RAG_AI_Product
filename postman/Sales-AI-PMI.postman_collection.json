@@ -100,6 +100,55 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Get Session Detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Mengambil detail satu session berdasarkan `sessionId`. Dipakai FE saat membuka halaman detail session langsung dari URL atau setelah refresh browser.",
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Session",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Mengubah nama dan/atau deskripsi session. Minimal salah satu field harus dikirim. Dipakai untuk rename bot/session atau memperbarui deskripsi knowledge base.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Produk Printer X Updated\",\n  \"description\": \"Knowledge base printer dengan deskripsi yang sudah diperbarui\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}"
+              ]
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -210,6 +259,28 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Get Document Detail in Session",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Mengambil detail satu dokumen dalam session tertentu. Berguna untuk halaman detail dokumen, status ingestion, dan metadata extraction.",
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}/documents/{{documentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}",
+                "documents",
+                "{{documentId}}"
+              ]
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -272,6 +343,61 @@
                 "sessions",
                 "{{sessionId}}",
                 "chat"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List Chat Messages in Session",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Mengambil history chat dalam session tertentu. Response berisi `items` yang sudah diurutkan dari lama ke baru dan `pageInfo` untuk pagination. Untuk load pesan lebih lama, kirim `before` dengan nilai `pageInfo.nextCursor` dari response sebelumnya.",
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}/chat/messages?limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}",
+                "chat",
+                "messages"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "before",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Clear Chat Messages in Session",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "description": "Menghapus seluruh history chat pada session tanpa menghapus session dan dokumen knowledge. Dipakai untuk reset percakapan sambil tetap mempertahankan knowledge base.",
+            "url": {
+              "raw": "{{baseUrl}}/api/sessions/{{sessionId}}/chat/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sessions",
+                "{{sessionId}}",
+                "chat",
+                "messages"
               ]
             }
           },
